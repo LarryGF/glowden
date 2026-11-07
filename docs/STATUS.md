@@ -54,6 +54,26 @@ Arch package missing libayatana-appindicator, which the app needs to start.
 
 - An app build from before the zombie-reaping fix leaves a `<defunct>` glowdend entry until
   that app window closes. Harmless.
+- **Blue VO!CE input arrives ~16 dB short (open, 2026-11-07).** With Blue VO!CE on, the raw
+  `Yeti GX Mono` PipeWire source sat at 53% (route `channelVolumes` 0.151 = hardware −12 dB ×
+  soft 0.60) while `Yeti GX (Blue VO!CE)` showed 100%, so the processed mic read "low" in
+  youtuberr even after the preset's AGC/comp/limiter boosts. Findings so far:
+  - A `pactl subscribe` watcher caught one drop 100% → 53% at the instant **plasmashell's
+    audio plasmoid** (`org.kde.plasma-pa`) opened its 6 level-meter streams, i.e. when the
+    popup opened. The plasmoid had shown 100% just before; it looks like plasma-pa writing a
+    stale slider value back, possibly a recycled row after the Blue VO!CE node appeared and
+    reordered the device list. One event only, not reproduced yet.
+  - Ruled out by test: glowdend/plugin code (no volume writes anywhere), `mic::set_gain`
+    (changing HID gain leaves the route volume alone), and the `on_enable` request
+    `8370:3:0005070000ae000002` (replayed by hand, volume stayed 100%).
+  - Unexplained coincidence: soft volume 0.6015 ≈ the Boom presets' `inputGain` 0.6.
+  - Next: watcher on (`pactl subscribe`, log `pactl get-source-volume` on each source
+    event), then separately (a) toggle Blue VO!CE off/on with the plasmoid closed and
+    (b) open the plasmoid. If (b) alone reproduces it, it's a plasma-pa bug; consider
+    having glowdend pin the raw source at 100% while Blue VO!CE is active (G HUB owns
+    level through `inputGain` → HID gain, the OS slider should be neutral).
+  - Also seen: Yeti HID gain read `1` once right after enabling (expected 60 from
+    `inputGain`); next read was 61. Check whether enable races the gain write.
 
 ## Device pictures
 
